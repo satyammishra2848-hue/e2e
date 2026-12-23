@@ -759,13 +759,18 @@ export const readSemanticsFunction = <Mode extends SemanticMode, Registry extend
     return null;
   };
 
-  const firstLetterCased = (el: Element, text: string): string => {
+  const FIRST_LETTER = /^[\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}]*[\p{L}\p{N}]/u;
+
+  const firstLetterTransformOf = (el: Element): string | undefined => {
     const style = styleOf(el);
-    if (style === undefined || !/^(block|inline-block|list-item|flow-root|table-cell|table-caption)$/.test(style.display)) return text;
-    const transform = ownerDocOf(el).defaultView?.getComputedStyle(el, '::first-letter').textTransform;
-    if (transform === undefined || transform === style.textTransform) return text;
-    const [, lead = '', letter = ''] = /^([\s\p{Ps}\p{Pe}\p{Pi}\p{Pf}\p{Po}]*)([\p{L}\p{N}])/u.exec(text) ?? [];
-    return letter === '' ? text : lead + casedText(letter, transform, el, '') + text.slice(lead.length + letter.length);
+    if (style === undefined || !/^(block|inline-block|list-item|flow-root|table-cell|table-caption)$/.test(style.display)) return undefined;
+    const view = ownerDocOf(el).defaultView;
+    if (view === null) return undefined;
+    const transform = view.getComputedStyle(el, '::first-letter').textTransform;
+    if (transform === style.textTransform) return undefined;
+    const before = view.getComputedStyle(el, '::before');
+    const inFlow = before.float === 'none' && before.position !== 'absolute' && before.position !== 'fixed';
+    return inFlow && !/^(none|normal|"\s*")$/.test(before.content) ? undefined : transform;
   };
 
   const walkedTextOf = memoized((el: Element): { readonly text: string; readonly shadow: boolean } => {
@@ -776,9 +781,11 @@ export const readSemanticsFunction = <Mode extends SemanticMode, Registry extend
     let text = '';
     let shadow = false;
     let drawn = false;
+    let firstLetter = firstLetterTransformOf(el);
     const add = (piece: string, draws = piece !== ''): void => {
       text += piece;
       drawn ||= draws;
+      if (piece.trim() !== '') firstLetter = undefined;
     };
     const read = (node: Node): void => {
       if (node.nodeType === 3) {
@@ -789,7 +796,9 @@ export const readSemanticsFunction = <Mode extends SemanticMode, Registry extend
         if (localOf(slot) === 'details' && isHtml(slot) && foldsBody(slot)) return;
         const data = (node as Text).data;
         const draws = data.trim() !== '' || drawsBox(node as Text);
-        const cased = casedText(data, style.textTransform, slot, text);
+        const head = firstLetter === undefined ? '' : (FIRST_LETTER.exec(data)?.[0] ?? '');
+        const lead = head === '' ? '' : casedText(head, firstLetter!, slot, text);
+        const cased = lead + casedText(data.slice(head.length), style.textTransform, slot, text + lead);
         add(draws ? securedText(cased, style) : cased, draws);
         return;
       }
@@ -811,7 +820,8 @@ export const readSemanticsFunction = <Mode extends SemanticMode, Registry extend
       shadow ||= inner.shadow;
       const block = isBlockLevel(style) && style.visibility === 'visible' && !skipsContents(node, style);
       if (block || (!inner.shadow && edgeBreakOf(node, false))) text += '\n';
-      add(inner.text);
+      const head = firstLetter === undefined ? '' : (FIRST_LETTER.exec(inner.text)?.[0] ?? '');
+      add(head === '' ? inner.text : casedText(head, firstLetter!, node, '') + inner.text.slice(head.length));
       if (style.display === 'table-cell' && nextBoxOf(node) === 'table-cell') text += '\t';
       if (style.display === 'table-row' && precedesRow(node)) text += '\n';
       if (block || (!inner.shadow && edgeBreakOf(node, true))) text += '\n';
@@ -821,7 +831,7 @@ export const readSemanticsFunction = <Mode extends SemanticMode, Registry extend
     const root = openShadowOf(el);
     if (root !== null) childNodesOf(root).forEach(read);
     shadow ||= drawn;
-    return shadow || skipped ? { text: firstLetterCased(el, text), shadow } : { text: textOf(el), shadow };
+    return shadow || skipped ? { text, shadow } : { text: textOf(el), shadow };
   });
 
   const shadowTextOf = (el: Element): string => walkedTextOf(el).text;
