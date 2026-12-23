@@ -3399,7 +3399,7 @@ export function querySelectorAllDeep(roots: QueryRoot | readonly QueryRoot[], se
       if (buttonInput !== null) return buttonInput;
       const output = outputTextOf(el, presentational, visited);
       if (output !== null) return output;
-      const figcaption = figcaptionTextOf(el, presentational, visited, inReference, hiddenAllowed);
+      const figcaption = figcaptionTextOf(el, presentational, visited, inReference, hiddenAllowed, inDescription);
       if (figcaption !== null) return figcaption;
       if (embedded) {
         const native = nativeControlTextOf(el, visited);
@@ -3572,9 +3572,9 @@ export function querySelectorAllDeep(roots: QueryRoot | readonly QueryRoot[], se
       const btnTitle = getAttr(el, 'title');
       return btnTitle === null ? '' : btnTitle.trim();
     };
-    const figcaptionTextOf = (el: Element, presentational: boolean, visited: Set<Element>, inReference: boolean, hiddenAllowed: boolean): string | null => {
+    const figcaptionTextOf = (el: Element, presentational: boolean, visited: Set<Element>, inReference: boolean, hiddenAllowed: boolean, inDescription: boolean | undefined): string | null => {
       const caption = !presentational && tagOf(el) === 'FIGURE' && labelledByTargetsOf(el).length === 0 ? namingChild(el, 'figure') : undefined;
-      return caption === undefined ? null : rawAccTextOf(caption, visited, inReference, hiddenAllowed || isAriaHidden(caption), false, false);
+      return caption === undefined ? null : rawAccTextOf(caption, visited, inReference, hiddenAllowed || isAriaHidden(caption), false, false, inDescription);
     };
     const nativeControlTextOf = (el: Element, visited: Set<Element>): string | null => {
       if (isPresentationalRole(implicitRoleOf(el))) return null;
