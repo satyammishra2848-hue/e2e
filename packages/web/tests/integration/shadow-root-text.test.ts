@@ -25,6 +25,8 @@ const PAGE = `
     <div>AB12</div>
     <div><x-icon></x-icon></div>
   </div>
+  <style>.lead::first-letter { text-transform: uppercase }</style>
+  <p data-testid="lead" class="lead">"paid <x-icon></x-icon></p>
   <drop-down data-testid="menu"><div>Delete item</div></drop-down>
   <details data-testid="folded"><summary>More</summary><p data-testid="inside">Folded <x-icon></x-icon></p></details>
   <div contenteditable data-testid="editor"><div>A   B</div><x-icon></x-icon></div>
@@ -110,6 +112,7 @@ describe('text an open shadow root renders', () => {
     expect(await texts(byTestId('dutch'))).toEqual(['IJsselmeer *']);
     expect(await texts(byTestId('masked'))).toEqual(['•••••••••']);
     expect(await texts(byTestId('masked-card'))).toEqual(['•••• •']);
+    expect(await texts(byTestId('lead'))).toEqual(['"Paid *']);
     expect(await texts(byTestId('menu'))).toEqual(['Menu']);
   });
 
